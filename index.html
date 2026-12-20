@@ -1,0 +1,52 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Bots canvas</title>
+<style>
+body{margin:0;background:#14171c;color:#e8ebf0;font:14px system-ui;overflow:hidden}
+#top{position:fixed;top:0;left:0;right:0;padding:10px 16px;background:#14171ccc;z-index:5;color:#8a93a3}
+#cv{position:absolute;inset:0;background-image:radial-gradient(#2a2f38 1px,transparent 1px);background-size:24px 24px}
+svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.card{position:absolute;width:190px;padding:10px 12px;background:#1d222a;border:1px solid #333b47;border-radius:12px;cursor:grab;user-select:none;box-shadow:0 4px 14px #0006}
+.card.on{border-color:#f5c518;box-shadow:0 0 14px #f5c51855}
+.card b{display:block;font-size:15px}.card small{color:#8a93a3}.tok{margin-top:6px;color:#f5c518;font-weight:700}
+#panel{position:fixed;right:0;top:0;bottom:0;width:320px;background:#1d222a;border-left:1px solid #333b47;padding:48px 14px 14px;transform:translateX(100%);transition:.2s;overflow:auto;z-index:6}
+#panel.open{transform:none}#panel p{margin:6px 0;padding:6px 8px;background:#262c36;border-radius:8px}
+</style>
+<div id=top>Bots canvas · click a bot to open its panel · static page, never calls a model <span id=run></span></div>
+<div id=cv><svg id=ar><defs><marker id=h markerWidth=8 markerHeight=8 refX=6 refY=3 orient=auto><path d="M0,0L6,3L0,6z" fill=#6b7686 /></marker></defs></svg></div>
+<div id=panel></div>
+<script>
+const BOTS=[
+["drop","Drop Input","Your topic or video, or the schedule",40,110],
+["seo","SEO Researcher","Picks the topic and keywords",270,60],
+["script","Scriptwriter","Writes the scenes",500,110],
+["qa","QA / Revise","Checks facts, sends fixes back",730,60],
+["visuals","Visuals + Voice","Layouts, captions, narration",270,260],
+["editor","Video Editor","Stitches the Reel with ffmpeg",500,300],
+["posting","Posting","Dry run until you turn it on",730,260],
+["manager","Bot Manager","Waiting for orders",40,300]];
+const EDGES=[["drop","seo"],["seo","script"],["script","qa"],["qa","script"],["qa","visuals"],["visuals","editor"],["editor","posting"],["manager","drop"]];
+const DEMO={run:"demo",tokens:{},messages:[
+{from:"seo",to:"script",text:"Topic: free AI tools for solopreneurs"},{from:"script",to:"qa",text:"7 scenes, 40s"},
+{from:"qa",to:"script",text:"Fix scene 3: not free, say free tier"},{from:"script",to:"qa",text:"7 scenes, 40s"},
+{from:"qa",to:"visuals",text:"QA passed"},{from:"editor",to:"posting",text:"reel.mp4 ready (38s)"}]};
+let D=DEMO,cv=document.getElementById("cv"),ar=document.getElementById("ar"),pos={},els={};
+function draw(){document.getElementById("run").textContent=" · run: "+D.run;
+ for(const [id,n,j,x,y] of BOTS){let c=els[id];if(!c){c=els[id]=document.createElement("div");c.className="card";
+  c.onmousedown=e=>drag(e,id);c.onclick=()=>{if(!moved)open(id)};cv.appendChild(c);pos[id]=[x,y]}
+  const t=D.tokens[id]||0;c.innerHTML=`<b>${n}</b><small>${j}</small><div class=tok>${t.toLocaleString()} tokens</div><small>${(D.models||{})[id]||''}</small>`;
+  c.classList.toggle("on",D.messages.some(m=>m.from==id||m.to==id));place(id)}arrows()}
+function place(id){els[id].style.left=pos[id][0]+"px";els[id].style.top=pos[id][1]+"px"}
+function arrows(){ar.querySelectorAll("path.e").forEach(p=>p.remove());
+ for(const [a,b] of EDGES){const A=pos[a],B=pos[b],p=document.createElementNS("http://www.w3.org/2000/svg","path");
+  const dy=a=="qa"&&b=="script"?40:0,x1=A[0]+190,y1=A[1]+36+dy,x2=B[0],y2=B[1]+36+dy;
+  p.setAttribute("d",`M${x1},${y1} C${x1+50},${y1} ${x2-50},${y2} ${x2},${y2}`);p.setAttribute("class","e");
+  p.setAttribute("fill","none");p.setAttribute("stroke","#6b7686");p.setAttribute("stroke-width",2);p.setAttribute("marker-end","url(#h)");ar.appendChild(p)}}
+let moved=false;function drag(e,id){moved=false;const sx=e.clientX-pos[id][0],sy=e.clientY-pos[id][1];
+ const mv=e=>{moved=true;pos[id]=[e.clientX-sx,e.clientY-sy];place(id);arrows()};
+ const up=()=>{removeEventListener("mousemove",mv);removeEventListener("mouseup",up)};addEventListener("mousemove",mv);addEventListener("mouseup",up)}
+function open(id){const b=BOTS.find(x=>x[0]==id),p=document.getElementById("panel");
+ const ms=D.messages.filter(m=>m.from==id||m.to==id);
+ p.innerHTML=`<h3>${b[1]}</h3><small>${b[2]}</small><p>Tokens this run: ${(D.tokens[id]||0).toLocaleString()}</p>`+
+ (ms.map(m=>`<p><small>${m.from} → ${m.to}</small><br>${m.text.replace(/</g,"&lt;")}</p>`).join("")||"<p>Idle. No messages.</p>")+`<p onclick="this.parentNode.classList.remove('open')" style=cursor:pointer>Close</p>`;p.classList.add("open")}
+fetch("data.json").then(r=>r.ok?r.json():DEMO).catch(()=>DEMO).then(d=>{D=d;draw()});draw();
+</script>
